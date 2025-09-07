@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>騒音デジベル測定器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+            padding: 10px;
+        }
+        
+        .meter-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 25px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .title {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .main-display {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+            text-align: center;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .decibel-reading {
+            font-size: 5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .unit {
+            font-size: 2rem;
+            opacity: 0.8;
+            margin-left: 10px;
+        }
+        
+        .status-indicator {
+            font-size: 1.4rem;
+            padding: 12px 24px;
+            border-radius: 30px;
+            margin: 20px 0;
+            font-weight: bold;
+            transition: all 0.5s ease;
+            display: inline-block;
+        }
+        
+        .analog-meter {
+            width: 300px;
+            height: 180px;
+            margin: 20px auto;
+            position: relative;
+        }
+        
+        .meter-arc {
+            width: 100%;
+            height: 100%;
+            border-radius: 150px 150px 0 0;
+            background: conic-gradient(from 0deg at 50% 100%, 
+                #4CAF50 0deg 45deg,
+                #8BC34A 45deg 90deg,
+                #FFEB3B 90deg 135deg,
+                #FF9800 135deg 160deg,
+                #F44336 160deg 180deg);
+            position: relative;
+        }
+        
+        .meter-needle {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 4px;
+            height: 140px;
+            background: white;
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(0deg);
+            transition: transform 0.8s cubic-bezier(0.4, 0.0, 0.2, 1);
+            border-radius: 2px;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+        }
+        
+        .meter-center {
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+        }
+        
+        .meter-labels {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+        }
+        
+        .meter-label {
+            position: absolute;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+        }
+        
+        .digital-bar {
+            height: 40px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            margin: 30px 0;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .bar-fill {
+            height: 100%;
+            border-radius: 20px;
+            transition: all 0.6s ease;
+            position: relative;
+        }
+        
+        .bar-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, 
+                transparent 0%, 
+                rgba(255, 255, 255, 0.4) 50%, 
+                transparent 100%);
+            animation: shine 3s infinite;
+        }
+        
+        @keyframes shine {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        .controls-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .control-group {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .control-btn {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(5px);
+            width: 100%;
+        }
+        
+        .control-btn:hover {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.2));
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        .control-btn:disabled {
+            opacity: 0.5;
+            transform: none;
+            cursor: not-allowed;
+        }
+        
+        .primary-btn {
+            background: linear-gradient(145deg, #4CAF50, #45a049) !important;
+        }
+        
+        .danger-btn {
+            background: linear-gradient(145deg, #f44336, #da190b) !important;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #4ecdc4;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+        
+        .chart-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            height: 200px;
+            position: relative;
+        }
+        
+        .chart-title {
+            text-align: center;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #4ecdc4;
+        }
+        
+        .chart-canvas {
+            width: 100%;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+        
+        .reference-table {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .reference-title {
+            text-align: center;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #4ecdc4;
+        }
+        
+        .reference-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .reference-item:last-child {
+            border-bottom: none;
+        }
+        
+        .reference-source {
+            flex: 1;
+            font-size: 0.95rem;
+        }
+        
+        .reference-level {
+            font-weight: bold;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+        
+        .recording-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(244, 67, 54, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            display: none;
+            animation: pulse 2s infinite;
+            z-index: 1000;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.05); }
+        }
+        
+        .mode-selector {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .mode-title {
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        
+        .mode-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .mode-btn {
+            padding: 12px 24px;
+            border-radius: 25px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+        
+        .mode-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+        
+        .mode-btn.recommended {
+            background: linear-gradient(145deg, #4CAF50, #45a049);
+            border-color: #4CAF50;
+        }
+        
+        .warning {
+            background: rgba(255, 193, 7, 0.2);
+            border: 1px solid rgba(255, 193, 7, 0.5);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            .meter-container {
+                padding: 20px;
+            }
+            
+            .title {
+                font-size: 2rem;
+            }
+            
+            .decibel-reading {
+                font-size: 3.5rem;
+            }
+            
+            .analog-meter {
+                width: 250px;
+                height: 150px;
+            }
+            
+            .controls-panel {
+                grid-template-columns: 1fr;
+            }
+            
+            .mode-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="recording-indicator" id="recordingIndicator">
+        🔴 測定中...
+    </div>
+
+    <div class="meter-container">
+        <div class="header">
+            <h1 class="title">🎚️ 騒音デジベル測定器</h1>
+            <p class="subtitle">高精度リアルタイム騒音レベル監視システム</p>
+        </div>
+
+        <div class="mode-selector" id="modeSelector">
+            <div class="mode-title">📡 測定モード選択</div>
+            <div class="mode-buttons">
+                <button class="mode-btn" onclick="initMicrophoneMode()">
+                    🎤 マイク測定
+                </button>
+                <button class="mode-btn recommended" onclick="initSimulationMode()">
+                    🎭 シミュレーション <span style="font-size: 0.8em;">(推奨)</span>
+                </button>
+            </div>
+            <div class="warning">
+                💡 プレビュー環境ではシミュレーションモードをご利用ください
+            </div>
+        </div>
+
+        <div id="meterInterface" style="display: none;">
+            <div class="main-display">
+                <div class="decibel-reading" id="decibelReading">
+                    <span id="decibelValue">--</span>
+                    <span class="unit">dB</span>
+                </div>
+                <div class="status-indicator" id="statusIndicator">測定待機中</div>
+                
+                <div class="analog-meter">
+                    <div class="meter-arc">
+                        <div class="meter-needle" id="meterNeedle"></div>
+                        <div class="meter-center"></div>
+                        <div class="meter-labels">
+                            <div class="meter-label" style="left: 20px; bottom: 20px;">30</div>
+                            <div class="meter-label" style="left: 50px; bottom: 80px;">50</div>
+                            <div class="meter-label" style="left: 50%; bottom: 130px; transform: translateX(-50%);">70</div>
+                            <div class="meter-label" style="right: 50px; bottom: 80px;">90</div>
+                            <div class="meter-label" style="right: 20px; bottom: 20px;">110</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="digital-bar">
+                    <div class="bar-fill" id="digitalBar" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div class="controls-panel">
+                <div class="control-group">
+                    <h3>🎮 測定制御</h3>
+                    <button class="control-btn primary-btn" id="startBtn" onclick="startMeasurement()">
+                        ▶️ 測定開始
+                    </button>
+                    <button class="control-btn danger-btn" id="stopBtn" onclick="stopMeasurement()" disabled>
+                        ⏹️ 測定停止
+                    </button>
+                </div>
+                
+                <div class="control-group">
+                    <h3>📊 データ管理</h3>
+                    <button class="control-btn" onclick="resetData()">
+                        🔄 データリセット
+                    </button>
+                    <button class="control-btn" onclick="exportData()">
+                        💾 データ出力
+                    </button>
+                </div>
+                
+                <div class="control-group">
+                    <h3>⚙️ 設定</h3>
+                    <button class="control-btn" onclick="toggleCalibration()">
+                        🎯 キャリブレーション
+                    </button>
+                    <button class="control-btn" onclick="changeMode()">
+                        🔄 モード変更
+                    </button>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="currentDb">--</div>
+                    <div class="stat-label">現在値 (dB)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="maxDb">--</div>
+                    <div class="stat-label">最大値 (dB)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="minDb">--</div>
+                    <div class="stat-label">最小値 (dB)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="avgDb">--</div>
+                    <div class="stat-label">平均値 (dB)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="measureTime">0</div>
+                    <div class="stat-label">測定時間 (秒)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="sampleCount">0</div>
+                    <div class="stat-label">サンプル数</div>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">📈 リアルタイム波形</div>
+                <canvas class="chart-canvas" id="waveChart" width="400" height="150"></canvas>
+            </div>
+        </div>
+
+        <div class="reference-table">
+            <div class="reference-title">📋 騒音レベル参考表</div>
+            <div class="reference-item">
+                <div class="reference-source">🔇 図書館、深夜の住宅地</div>
+                <div class="reference-level" style="background: #4CAF50;">30-40 dB</div>
+            </div>
+            <div class="reference-item">
+                <div class="reference-source">🏢 静かなオフィス、住宅地の昼間</div>
+                <div class="reference-level" style="background: #8BC34A;">40-50 dB</div>
+            </div>
+            <div class="reference-item">
+                <div class="reference-source">💬 普通の会話、エアコン</div>
+                <div class="reference-level" style="background: #FFEB3B; color: #333;">50-60 dB</div>
+            </div>
+            <div class="reference-item">
+                <div class="reference-source">📺 賑やかな会話、テレビ</div>
+                <div class="reference-level" style="background: #FFC107; color: #333;">60-70 dB</div>
+            </div>
+            <div class="reference-item">
+                <div class="reference-source">🚗 交通量の多い道路、掃除機</div>
+                <div class="reference-level" style="background: #FF9800;">70-80 dB</div>
+            </div>
+            <div class="reference-item">
+                <div class="reference-source">🚇 地下鉄、大声での会話</div>
+                <div class="reference-level" style="background: #FF5722;">80-90 dB</div>
+            </div>
+            <div class="reference-item">
+                <div class="reference-source">🚧 工事現場、コンサート</div>
+                <div class="reference-level" style="background: #F44336;">90-100 dB</div>
+            </div>
+            <div class="reference-item">
+                <div class="reference-source">✈️ 飛行機、爆音 (聴覚危険)</div>
+                <div class="reference-level" style="background: #9C27B0;">100+ dB</div>
+            </div>
+        </div>
+
+        <div class="warning">
+            ⚠️ <strong>重要事項:</strong><br>
+            • この測定値は参考値です。専門的な騒音測定には校正済み測定器をご使用ください<br>
+            • 85dB以上の環境では聴覚保護具の着用をお勧めします<br>
+            • 長時間の高騒音暴露は聴覚障害の原因となる可能性があります
+        </div>
+    </div>
+
+    <script>
+        // グローバル変数
+        let isSimulationMode = false;
+        let isMeasuring = false;
+        let audioContext, analyser, microphone;
+        let measurements = [];
+        let startTime = 0;
+        let animationFrame;
+        let calibrationOffset = 0;
+        
+        // チャート用変数
+        let chartCanvas, chartCtx;
+        let chartData = [];
+        const maxChartPoints = 100;
+        
+        // UI要素
+        const elements = {
+            modeSelector: document.getElementById('modeSelector'),
+            meterInterface: document.getElementById('meterInterface'),
+            recordingIndicator: document.getElementById('recordingIndicator'),
+            decibelValue: document.getElementById('decibelValue'),
+            statusIndicator: document.getElementById('statusIndicator'),
+            meterNeedle: document.getElementById('meterNeedle'),
+            digitalBar: document.getElementById('digitalBar'),
+            startBtn: document.getElementById('startBtn'),
+            stopBtn: document.getElementById('stopBtn'),
+            currentDb: document.getElementById('currentDb'),
+            maxDb: document.getElementById('maxDb'),
+            minDb: document.getElementById('minDb'),
+            avgDb: document.getElementById('avgDb'),
+            measureTime: document.getElementById('measureTime'),
+            sampleCount: document.getElementById('sampleCount')
+        };
+        
+        // 初期化
+        function initApp() {
+            chartCanvas = document.getElementById('waveChart');
+            chartCtx = chartCanvas.getContext('2d');
+            setupChart();
+        }
+        
+        // マイクモード初期化
+        async function initMicrophoneMode() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('このブラウザは音声録音をサポートしていません');
+                }
+                
+                // マイク許可テスト
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                stream.getTracks().forEach(track => track.stop());
+                
+                isSimulationMode = false;
+                showMeterInterface();
+                showNotification('✅ マイクモード準備完了', 'success');
+                
+            } catch (error) {
+                console.error('マイク初期化エラー:', error);
+                showNotification(`❌ マイクアクセスエラー: ${error.message}`, 'error');
+            }
+        }
+        
+        // シミュレーションモード初期化
+        function initSimulationMode() {
+            isSimulationMode = true;
+            showMeterInterface();
+            showNotification('🎭 シミュレーションモード準備完了', 'success');
+            
+            const simulationNotice = document.createElement('div');
+            simulationNotice.className = 'warning';
+            simulationNotice.style.background = 'rgba(76, 175, 80, 0.2)';
+            simulationNotice.style.borderColor = 'rgba(76, 175, 80, 0.5)';
+            simulationNotice.innerHTML = '🎭 <strong>シミュレーションモード:</strong> リアルな騒音パターンをデモ表示中';
+            elements.meterInterface.insertBefore(simulationNotice, elements.meterInterface.firstChild);
+        }
+        
+        // インターフェース表示
+        function showMeterInterface() {
+            elements.modeSelector.style.display = 'none';
+            elements.meterInterface.style.display = 'block';
+        }
+        
+        // 測定開始
+        async function startMeasurement() {
+            if (isSimulationMode) {
+                startSimulationMeasurement();
+            } else {
+                await startMicrophoneMeasurement();
+            }
+        }
+        
+        // マイク測定開始
+        async function startMicrophoneMeasurement() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    }
+                });
+                
+                microphone = audioContext.createMediaStreamSource(stream);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 2048;
+                analyser.smoothingTimeConstant = 0.3;
+                
+                microphone.connect(analyser);
+                
+                startMeasurementCommon();
+                measureMicrophone();
+                
+            } catch (error) {
+                showNotification(`❌ 測定開始エラー: ${error.message}`, 'error');
+                resetButtons();
+            }
+        }
+        
+        // シミュレーション測定開始
+        function startSimulationMeasurement() {
+            startMeasurementCommon();
+            simulateMeasurement();
+        }
+        
+        // 測定共通処理
+        function startMeasurementCommon() {
+            isMeasuring = true;
+            measurements = [];
+            chartData = [];
+            startTime = Date.now();
+            
+            elements.startBtn.disabled = true;
+            elements.stopBtn.disabled = false;
+            elements.recordingIndicator.style.display = 'block';
+            
+            updateStatus('🔴 測定中', 'measuring');
+        }
+        
+        // マイク測定処理
+        function measureMicrophone() {
+            if (!isMeasuring) return;
+            
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteFrequencyData(dataArray);
+            
+            // RMS計算
+            let sum = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                const amplitude = dataArray[i] / 255.0;
+                sum += amplitude * amplitude;
+            }
+            
+            const rms = Math.sqrt(sum / bufferLength);
+            let decibel = rms > 0 ? (20 * Math.log10(rms) + 100 + calibrationOffset) : 30;
+            decibel = Math.max(25, Math.min(120, decibel));
+            
+            processMeasurement(decibel);
+            animationFrame = requestAnimationFrame(measureMicrophone);
+        }
+        
+        // シミュレーション測定処理
+        function simulateMeasurement() {
+            if (!isMeasuring) return;
+            
+            const elapsed = (Date.now() - startTime) / 1000;
+            let baseLevel = generateRealisticNoise(elapsed);
+            
+            // ランダム変動を追加
+            const decibel = Math.max(25, Math.min(115, baseLevel + (Math.random() - 0.5) * 8));
+            
+            processMeasurement(decibel);
+            
+            setTimeout(() => {
+                if (isMeasuring) simulateMeasurement();
+            }, 50);
+        }
+        
+        // リアルな騒音パターン生成
+        function generateRealisticNoise(elapsed) {
+            // 複数の騒音パターンを時間経過で切り替え
+            if (elapsed < 15) {
+                // 静かな環境
+                return 35 + Math.sin(elapsed * 0.3) * 5 + Math.sin(elapsed * 2) * 2;
+            } else if (elapsed < 30) {
+                // オフィス環境
+                return 50 + Math.sin(elapsed * 0.8) * 8 + Math.random() * 6;
+            } else if (elapsed < 45) {
+                // 会話環境
+                return 65 + Math.sin(elapsed * 1.5) * 10 + Math.sin(elapsed * 5) * 5;
+            } else if (elapsed < 60) {
+                // 交通騒音
+                return 75 + Math.sin(elapsed * 2) * 12 + Math.random() * 8;
+            } else if (elapsed < 75) {
+                // 工事現場
+                return 90 + Math.sin(elapsed * 3) * 15 + Math.random() * 10;
+            } else {
+                // 再び静かに
+                return 40 + Math.sin(elapsed * 0.2) * 8;
+            }
+        }
+        
+        // 測定データ処理
+        function processMeasurement(decibel) {
+            measurements.push(decibel);
+            chartData.push(decibel);
+            
+            // チャートデータの制限
+            if (chartData.length > maxChartPoints) {
+                chartData.shift();
+            }
+            
+            updateDisplay(decibel);
+            updateStatistics();
+            updateChart();
+        }
+        
+        // 表示更新
+        function updateDisplay(decibel) {
+            const roundedDb = Math.round(decibel);
+            elements.decibelValue.textContent = roundedDb;
+            elements.currentDb.textContent = roundedDb;
+            
+            // ステータスと色の更新
+            const { status, color, level } = getNoiseLevel(decibel);
+            updateStatus(status, level);
+            
+            // アナログメーター針の角度計算 (30-110dBを0-180度にマップ)
+            const angle = Math.max(0, Math.min(180, ((decibel - 30) / 80) * 180));
+            elements.meterNeedle.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+            
+            // デジタルバーの更新
+            const percentage = Math.max(0, Math.min(100, ((decibel - 30) / 80) * 100));
+            elements.digitalBar.style.width = `${percentage}%`;
+            elements.digitalBar.style.background = getBarGradient(decibel);
+            
+            // 数値表示の色変更
+            elements.decibelValue.style.color = color;
+        }
+        
+        // 騒音レベル判定
+        function getNoiseLevel(decibel) {
+            if (decibel < 40) {
+                return {
+                    status: '🔇 静寂',
+                    color: '#4CAF50',
+                    level: 'quiet'
+                };
+            } else if (decibel < 55) {
+                return {
+                    status: '😌 静か',
+                    color: '#8BC34A',
+                    level: 'low'
+                };
+            } else if (decibel < 70) {
+                return {
+                    status: '🗣️ 適度',
+                    color: '#FFC107',
+                    level: 'moderate'
+                };
+            } else if (decibel < 85) {
+                return {
+                    status: '📢 うるさい',
+                    color: '#FF9800',
+                    level: 'loud'
+                };
+            } else if (decibel < 100) {
+                return {
+                    status: '🚨 非常にうるさい',
+                    color: '#F44336',
+                    level: 'very-loud'
+                };
+            } else {
+                return {
+                    status: '⚠️ 危険レベル',
+                    color: '#9C27B0',
+                    level: 'dangerous'
+                };
+            }
+        }
+        
+        // ステータス更新
+        function updateStatus(status, level) {
+            elements.statusIndicator.textContent = status;
+            elements.statusIndicator.className = `status-indicator ${level}`;
+        }
+        
+        // バーグラデーション生成
+        function getBarGradient(decibel) {
+            if (decibel < 40) {
+                return 'linear-gradient(90deg, #4CAF50, #8BC34A)';
+            } else if (decibel < 55) {
+                return 'linear-gradient(90deg, #8BC34A, #CDDC39)';
+            } else if (decibel < 70) {
+                return 'linear-gradient(90deg, #FFEB3B, #FFC107)';
+            } else if (decibel < 85) {
+                return 'linear-gradient(90deg, #FF9800, #FF5722)';
+            } else if (decibel < 100) {
+                return 'linear-gradient(90deg, #F44336, #E91E63)';
+            } else {
+                return 'linear-gradient(90deg, #9C27B0, #673AB7)';
+            }
+        }
+        
+        // 統計更新
+        function updateStatistics() {
+            if (measurements.length === 0) return;
+            
+            const max = Math.max(...measurements);
+            const min = Math.min(...measurements);
+            const avg = measurements.reduce((a, b) => a + b, 0) / measurements.length;
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            
+            elements.maxDb.textContent = Math.round(max);
+            elements.minDb.textContent = Math.round(min);
+            elements.avgDb.textContent = Math.round(avg);
+            elements.measureTime.textContent = elapsed;
+            elements.sampleCount.textContent = measurements.length;
+        }
+        
+        // チャート設定
+        function setupChart() {
+            chartCtx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            chartCtx.fillRect(0, 0, chartCanvas.width, chartCanvas.height);
+        }
+        
+        // チャート更新
+        function updateChart() {
+            if (chartData.length < 2) return;
+            
+            // 背景クリア
+            chartCtx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            chartCtx.fillRect(0, 0, chartCanvas.width, chartCanvas.height);
+            
+            // グリッド描画
+            drawGrid();
+            
+            // 波形描画
+            drawWaveform();
+        }
+        
+        // グリッド描画
+        function drawGrid() {
+            chartCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            chartCtx.lineWidth = 1;
+            
+            // 横線 (dBレベル)
+            for (let i = 0; i <= 4; i++) {
+                const y = (chartCanvas.height / 4) * i;
+                chartCtx.beginPath();
+                chartCtx.moveTo(0, y);
+                chartCtx.lineTo(chartCanvas.width, y);
+                chartCtx.stroke();
+                
+                // ラベル
+                chartCtx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                chartCtx.font = '12px Arial';
+                const dbValue = 110 - (i * 20);
+                chartCtx.fillText(`${dbValue}dB`, 5, y - 5);
+            }
+            
+            // 縦線 (時間)
+            for (let i = 0; i <= 10; i++) {
+                const x = (chartCanvas.width / 10) * i;
+                chartCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+                chartCtx.beginPath();
+                chartCtx.moveTo(x, 0);
+                chartCtx.lineTo(x, chartCanvas.height);
+                chartCtx.stroke();
+            }
+        }
+        
+        // 波形描画
+        function drawWaveform() {
+            if (chartData.length < 2) return;
+            
+            chartCtx.strokeStyle = '#4ecdc4';
+            chartCtx.lineWidth = 2;
+            chartCtx.beginPath();
+            
+            for (let i = 0; i < chartData.length; i++) {
+                const x = (chartCanvas.width / maxChartPoints) * i;
+                const normalizedDb = Math.max(30, Math.min(110, chartData[i]));
+                const y = chartCanvas.height - ((normalizedDb - 30) / 80) * chartCanvas.height;
+                
+                if (i === 0) {
+                    chartCtx.moveTo(x, y);
+                } else {
+                    chartCtx.lineTo(x, y);
+                }
+            }
+            
+            chartCtx.stroke();
+            
+            // 現在値ポイント
+            if (chartData.length > 0) {
+                const lastX = (chartCanvas.width / maxChartPoints) * (chartData.length - 1);
+                const lastValue = chartData[chartData.length - 1];
+                const lastY = chartCanvas.height - ((Math.max(30, Math.min(110, lastValue)) - 30) / 80) * chartCanvas.height;
+                
+                chartCtx.fillStyle = '#ff6b6b';
+                chartCtx.beginPath();
+                chartCtx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+                chartCtx.fill();
+            }
+        }
+        
+        // 測定停止
+        function stopMeasurement() {
+            isMeasuring = false;
+            
+            if (animationFrame) {
+                cancelAnimationFrame(animationFrame);
+            }
+            
+            if (microphone && microphone.mediaStream) {
+                microphone.mediaStream.getTracks().forEach(track => track.stop());
+            }
+            
+            if (audioContext && audioContext.state !== 'closed') {
+                audioContext.close();
+            }
+            
+            resetButtons();
+            elements.recordingIndicator.style.display = 'none';
+            updateStatus('⏹️ 測定完了', 'stopped');
+            
+            showNotification('📊 測定が完了しました', 'success');
+        }
+        
+        // ボタン状態リセット
+        function resetButtons() {
+            elements.startBtn.disabled = false;
+            elements.stopBtn.disabled = true;
+        }
+        
+        // データリセット
+        function resetData() {
+            measurements = [];
+            chartData = [];
+            
+            elements.decibelValue.textContent = '--';
+            elements.currentDb.textContent = '--';
+            elements.maxDb.textContent = '--';
+            elements.minDb.textContent = '--';
+            elements.avgDb.textContent = '--';
+            elements.measureTime.textContent = '0';
+            elements.sampleCount.textContent = '0';
+            
+            elements.meterNeedle.style.transform = 'translateX(-50%) rotate(0deg)';
+            elements.digitalBar.style.width = '0%';
+            elements.decibelValue.style.color = 'white';
+            
+            setupChart();
+            updateStatus('🔄 データリセット完了', 'reset');
+            
+            showNotification('🔄 データがリセットされました', 'info');
+        }
+        
+        // データエクスポート
+        function exportData() {
+            if (measurements.length === 0) {
+                showNotification('❌ エクスポートするデータがありません', 'warning');
+                return;
+            }
+            
+            const stats = {
+                測定開始時刻: new Date(startTime).toLocaleString('ja-JP'),
+                測定時間: `${Math.floor((Date.now() - startTime) / 1000)}秒`,
+                サンプル数: measurements.length,
+                最大値: `${Math.round(Math.max(...measurements))}dB`,
+                最小値: `${Math.round(Math.min(...measurements))}dB`,
+                平均値: `${Math.round(measurements.reduce((a, b) => a + b, 0) / measurements.length)}dB`,
+                測定モード: isSimulationMode ? 'シミュレーション' : 'マイク測定'
+            };
+            
+            let csvContent = '時刻,デシベル値\n';
+            measurements.forEach((db, index) => {
+                const timestamp = new Date(startTime + (index * 100)).toLocaleTimeString('ja-JP');
+                csvContent += `${timestamp},${db.toFixed(2)}\n`;
+            });
+            
+            // 統計情報も追加
+            csvContent += '\n統計情報\n';
+            Object.entries(stats).forEach(([key, value]) => {
+                csvContent += `${key},${value}\n`;
+            });
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', `noise_measurement_${new Date().toISOString().slice(0, 10)}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showNotification('💾 データをダウンロードしました', 'success');
+        }
+        
+        // キャリブレーション切り替え
+        function toggleCalibration() {
+            const calibrationValues = [0, -10, -5, 5, 10];
+            const currentIndex = calibrationValues.indexOf(calibrationOffset);
+            const nextIndex = (currentIndex + 1) % calibrationValues.length;
+            
+            calibrationOffset = calibrationValues[nextIndex];
+            
+            const message = calibrationOffset === 0 ? 
+                '🎯 キャリブレーション: 標準' : 
+                `🎯 キャリブレーション: ${calibrationOffset > 0 ? '+' : ''}${calibrationOffset}dB`;
+                
+            showNotification(message, 'info');
+        }
+        
+        // モード変更
+        function changeMode() {
+            if (isMeasuring) {
+                stopMeasurement();
+            }
+            
+            elements.meterInterface.style.display = 'none';
+            elements.modeSelector.style.display = 'block';
+            
+            // シミュレーション通知を削除
+            const notices = document.querySelectorAll('.warning');
+            notices.forEach(notice => {
+                if (notice.textContent.includes('シミュレーションモード')) {
+                    notice.remove();
+                }
+            });
+            
+            resetData();
+        }
+        
+        // 通知表示
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = 'warning';
+            notification.style.position = 'fixed';
+            notification.style.top = '20px';
+            notification.style.left = '50%';
+            notification.style.transform = 'translateX(-50%)';
+            notification.style.zIndex = '1000';
+            notification.style.maxWidth = '400px';
+            notification.style.animation = 'slideIn 0.3s ease';
+            
+            const colors = {
+                success: { bg: 'rgba(76, 175, 80, 0.9)', border: '#4CAF50' },
+                error: { bg: 'rgba(244, 67, 54, 0.9)', border: '#f44336' },
+                warning: { bg: 'rgba(255, 152, 0, 0.9)', border: '#FF9800' },
+                info: { bg: 'rgba(33, 150, 243, 0.9)', border: '#2196F3' }
+            };
+            
+            const color = colors[type] || colors.info;
+            notification.style.background = color.bg;
+            notification.style.borderColor = color.border;
+            notification.innerHTML = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+        
+        // CSS アニメーション追加
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(-50%) translateY(-100px); opacity: 0; }
+                to { transform: translateX(-50%) translateY(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(-50%) translateY(0); opacity: 1; }
+                to { transform: translateX(-50%) translateY(-100px); opacity: 0; }
+            }
+            
+            .status-indicator.quiet { background: rgba(76, 175, 80, 0.8); }
+            .status-indicator.low { background: rgba(139, 195, 74, 0.8); }
+            .status-indicator.moderate { background: rgba(255, 193, 7, 0.8); }
+            .status-indicator.loud { background: rgba(255, 152, 0, 0.8); }
+            .status-indicator.very-loud { background: rgba(244, 67, 54, 0.8); }
+            .status-indicator.dangerous { background: rgba(156, 39, 176, 0.8); }
+            .status-indicator.measuring { background: rgba(244, 67, 54, 0.8); animation: pulse 2s infinite; }
+            .status-indicator.stopped { background: rgba(96, 125, 139, 0.8); }
+            .status-indicator.reset { background: rgba(33, 150, 243, 0.8); }
+        `;
+        document.head.appendChild(style);
+        
+        // キーボードショートカット
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            switch(e.key.toLowerCase()) {
+                case ' ':
+                case 'enter':
+                    e.preventDefault();
+                    if (elements.meterInterface.style.display !== 'none') {
+                        if (!isMeasuring) {
+                            startMeasurement();
+                        } else {
+                            stopMeasurement();
+                        }
+                    }
+                    break;
+                case 'r':
+                    if (elements.meterInterface.style.display !== 'none') {
+                        resetData();
+                    }
+                    break;
+                case 'e':
+                    if (elements.meterInterface.style.display !== 'none') {
+                        exportData();
+                    }
+                    break;
+                case 'c':
+                    if (elements.meterInterface.style.display !== 'none') {
+                        toggleCalibration();
+                    }
+                    break;
+                case 'm':
+                    if (elements.meterInterface.style.display !== 'none') {
+                        changeMode();
+                    }
+                    break;
+            }
+        });
+        
+        // ページ離脱時のクリーンアップ
+        window.addEventListener('beforeunload', () => {
+            if (isMeasuring) {
+                stopMeasurement();
+            }
+        });
+        
+        // アプリ初期化
+        window.addEventListener('load', initApp);
+    </script>
+</body>
+</html>
